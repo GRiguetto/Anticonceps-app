@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Anticonceps</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ffeef5">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Anticonceps">
+<style>
+:root,[data-theme=kitty]{--bg:#ffeef5;--card:#fff;--ac:#ff5fa2;--ac2:#ffd1e5;--tx:#6b2b47;--pz:#b9a3ff}
+[data-theme=kuromi]{--bg:#17101f;--card:#261a36;--ac:#b46bff;--ac2:#3d2560;--tx:#f0e6ff;--pz:#ff7ac8}
+[data-theme=keroppi]{--bg:#f2fbef;--card:#fff;--ac:#43b25a;--ac2:#cdeccf;--tx:#24512c;--pz:#ff8f8f}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--tx);min-height:100vh;padding:env(safe-area-inset-top) 14px 90px}
+header{display:flex;justify-content:space-between;align-items:center;padding:16px 4px 8px}
+header h1{margin:0;font-size:22px}header span{font-size:26px}
+.card{background:var(--card);border-radius:22px;padding:18px;margin:12px 0;box-shadow:0 4px 14px #0001}
+.muted{opacity:.7;font-size:13px}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}
+.btn{border:0;border-radius:16px;padding:14px;font-size:16px;font-weight:700;background:var(--ac);color:#fff;width:100%;margin-top:12px}
+.btn.alt{background:var(--ac2);color:var(--tx)}
+.stat{text-align:center}.stat b{display:block;font-size:26px;color:var(--ac)}
+.chip{background:var(--ac2);border-radius:99px;padding:6px 12px;font-size:13px;display:inline-block;margin:3px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--card);padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -3px 12px #0002}
+nav button{flex:1;border:0;background:none;color:var(--tx);font-size:11px;padding:6px;border-radius:14px;opacity:.6}
+nav button.on{background:var(--ac2);opacity:1;font-weight:700}nav button i{display:block;font-style:normal;font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;text-align:center}
+.cal .h{font-size:11px;opacity:.6}
+.d{aspect-ratio:1;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;background:var(--ac2)}
+.d.pz{background:var(--pz);color:#fff}.d.tk{background:var(--ac);color:#fff}
+.d.ms{outline:2px dashed var(--ac);background:none}.d.td{box-shadow:0 0 0 3px var(--tx)}.d.out{visibility:hidden}
+.d small{font-size:10px;line-height:1}
+label{display:block;font-size:13px;margin:12px 0 4px;font-weight:600}
+input{width:100%;padding:12px;border-radius:12px;border:2px solid var(--ac2);background:var(--bg);color:var(--tx);font-size:16px}
+.th{border:3px solid transparent;border-radius:16px;padding:12px 4px;text-align:center;background:var(--bg);font-size:13px}
+.th.on{border-color:var(--ac)}.th i{font-style:normal;font-size:28px;display:block}
+.bars{display:flex;gap:4px}.bars i{flex:1;height:34px;border-radius:8px;background:var(--ac2)}.bars i.y{background:var(--ac)}.bars i.p{background:var(--pz)}
+ul{padding-left:18px;margin:6px 0;line-height:1.5;font-size:14px}
+</style></head><body>
+<header><h1 id="ttl"></h1><span id="dec"></span></header>
+<main id="app"></main>
+<nav id="nav"></nav>
+<script>
+const K='anticonceps_v1',$=s=>document.querySelector(s);
+const T={kitty:{e:'🎀',n:'Hello Kitty',bg:'#ffeef5',d:'🎀💗🌸'},kuromi:{e:'🦇',n:'Kuromi',bg:'#17101f',d:'🦇💜🖤'},keroppi:{e:'🐸',n:'Keroppi',bg:'#f2fbef',d:'🐸🍃💚'}};
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const diff=(a,b)=>Math.round((parse(a)-parse(b))/864e5);
+const addDays=(s,n)=>{const d=parse(s);return iso(new Date(d.getFullYear(),d.getMonth(),d.getDate()+n))};
+const fmt=s=>parse(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+let S=JSON.parse(localStorage.getItem(K)||'null')||{name:'Nicole',theme:'kitty',cyc:21,pause:7,start:iso(new Date()),time:'21:00',notif:false,msg:'Hora do seu lembrete 💗',taken:{}};
+const save=()=>localStorage.setItem(K,JSON.stringify(S));
+let tab='h',cm=new Date();cm.setDate(1);
+
+function info(ds){const t=S.cyc+S.pause,i=((diff(ds,S.start)%t)+t)%t;return i<S.cyc?{pill:true,n:i+1,i}:{pill:false,n:i-S.cyc+1,i}}
+function streak(){let d=iso(new Date()),c=0;if(!S.taken[d]&&info(d).pill)d=addDays(d,-1);
+ for(let k=0;k<500&&diff(d,S.start)>=0;k++){if(info(d).pill){if(S.taken[d])c++;else break}d=addDays(d,-1)}return c}
+function adher(){let tot=0,ok=0,td=iso(new Date());
+ for(let d=S.start;d<=td;d=addDays(d,1)){if(info(d).pill){if(S.taken[d]){ok++;tot++}else if(d<td)tot++}}return tot?Math.round(ok/tot*100):100}
+
+function pgHoje(){const d=iso(new Date()),f=info(d),done=!!S.taken[d],tot=f.pill?S.cyc:S.pause,p=Math.min(1,f.n/tot);
+ const left=f.pill?S.cyc-f.i:S.pause-f.n+1,nx=addDays(d,left);
+ const msg=f.pill?(done?'Tudo certo por hoje! 🎉':'Ainda não tomou hoje'):'Dia de pausa 🌙 — não precisa tomar';
+ return `<div class=card style="text-align:center"><div class=muted>${f.pill?'Cartela em andamento':'Pausa'}</div>
+ <svg viewBox="0 0 120 120" width=190 height=190><circle cx=60 cy=60 r=52 fill=none stroke="var(--ac2)" stroke-width=12 />
+ <circle cx=60 cy=60 r=52 fill=none stroke="${f.pill?'var(--ac)':'var(--pz)'}" stroke-width=12 stroke-linecap=round stroke-dasharray="${p*326.7} 326.7" transform="rotate(-90 60 60)"/>
+ <text x=60 y=62 text-anchor=middle font-size=26 font-weight=700 fill=currentColor>Dia ${f.n}</text>
+ <text x=60 y=80 text-anchor=middle font-size=11 fill=currentColor opacity=.7>de ${tot}</text></svg>
+ <p style="font-weight:700;margin:6px 0">${msg}</p>
+ ${f.pill?`<button class=btn onclick="toggle('${d}')">${done?'✓ Tomei (toque para desfazer)':'Tomei 💊'}</button>`:''}</div>
+ <div class=card><span class=chip>🔥 Sequência: ${streak()} dia(s)</span>
+ <span class=chip>${f.pill?(S.pause?'🌙 Pausa começa':'💊 Nova cartela'):'💊 Nova cartela'} em ${left} dia(s) (${fmt(nx)})</span></div>`}
+
+function toggle(d){if(S.taken[d])delete S.taken[d];else S.taken[d]=1;save();render()}
+
+function pgCal(){const y=cm.getFullYear(),m=cm.getMonth(),td=iso(new Date()),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
+ let h=['D','S','T','Q','Q','S','S'].map(x=>`<div class=h>${x}</div>`).join('')+'<div class="d out"></div>'.repeat(first);
+ for(let i=1;i<=n;i++){const d=iso(new Date(y,m,i)),f=info(d);let c='d',mk='';
+  if(!f.pill){c+=' pz';mk='🌙'}else if(S.taken[d]){c+=' tk';mk='✓'}else if(d<td&&d>=S.start){c+=' ms';mk='·'}
+  if(d===td)c+=' td';
+  const can=f.pill&&d<=td&&d>=S.start;
+  h+=`<div class="${c}" ${can?`onclick="toggle('${d}')"`:''}>${i}<small>${mk}</small></div>`}
+ return `<div class=card><div class=row style="align-items:center;text-align:center"><button class="btn alt" style="margin:0;flex:0 0 52px" onclick="mv(-1)">‹</button>
+ <b style="text-transform:capitalize">${cm.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</b><button class="btn alt" style="margin:0;flex:0 0 52px" onclick="mv(1)">›</button></div>
+ <div class=cal style="margin-top:12px">${h}</div>
+ <p class=muted>✓ tomou · 🌙 pausa · tracejado = esqueceu · toque num dia de pílula para marcar/desmarcar</p></div>`}
+function mv(n){cm.setMonth(cm.getMonth()+n);render()}
+
+function pgPainel(){const td=iso(new Date()),f=info(td);let cs=addDays(td,-f.i),got=0,tot=0;
+ if(f.pill){for(let d=cs;d<=td;d=addDays(d,1)){tot++;if(S.taken[d])got++}}
+ const left=f.pill?S.cyc-f.i:S.pause-f.n+1,pStart=f.pill?addDays(td,left):addDays(td,left+S.cyc),nStart=f.pill?addDays(td,left+S.pause):addDays(td,left);
+ let bars='';for(let k=13;k>=0;k--){const d=addDays(td,-k),x=info(d);bars+=`<i class="${!x.pill?'p':S.taken[d]?'y':''}" title="${fmt(d)}"></i>`}
+ return `<div class=row><div class="card stat"><b>${adher()}%</b>adesão</div><div class="card stat"><b>${streak()}</b>dias seguidos</div></div>
+ <div class=row><div class="card stat"><b>${f.pill?got+'/'+S.cyc:'🌙'}</b>${f.pill?'desta cartela':'em pausa'}</div><div class="card stat"><b>${left}</b>dias p/ ${f.pill&&S.pause?'pausa':'nova cartela'}</div></div>
+ <div class=card><b>Próximas datas</b><ul>${S.pause?`<li>Próxima pausa: <b>${fmt(pStart)}</b></li>`:''}<li>Próxima cartela: <b>${fmt(nStart)}</b></li></ul></div>
+ <div class=card><b>Últimos 14 dias</b><div class=bars style="margin-top:8px">${bars}</div><p class=muted>cor forte = tomou · roxo/destaque = pausa · claro = não marcado</p></div>
+ <div class=card><b>Dicas rápidas 💡</b><ul><li>Tome sempre no mesmo horário.</li><li>Esqueceu? A regra muda conforme a cartela: confira a bula ou pergunte ao médico/farmacêutico.</li><li>Vômito ou diarreia forte podem atrapalhar o efeito — vale conversar com o médico.</li></ul>
+ <p class=muted>O app é só um lembrete e não substitui orientação médica.</p></div>`}
+
+function pgAjustes(){return `<div class=card><b>Tema</b><div class=row style="margin-top:8px">${Object.entries(T).map(([k,v])=>`<div class="th ${S.theme===k?'on':''}" onclick="S.theme='${k}';save();render()"><i>${v.e}</i>${v.n}</div>`).join('')}</div></div>
+ <div class=card><b>Ciclo</b><div class=row style="margin-top:8px">${[[21,7],[24,4],[28,0]].map(([a,b])=>`<button class="btn alt" style="margin:0;padding:10px" onclick="S.cyc=${a};S.pause=${b};save();render()">${a}+${b}</button>`).join('')}</div>
+ <div class=row><div><label>Dias de pílula</label><input type=number min=1 max=90 value=${S.cyc} onchange="S.cyc=Math.max(1,+this.value||21);save();render()"></div>
+ <div><label>Dias de pausa</label><input type=number min=0 max=30 value=${S.pause} onchange="S.pause=Math.max(0,+this.value||0);save();render()"></div></div>
+ <label>Primeiro dia da cartela atual</label><input type=date value=${S.start} onchange="S.start=this.value||S.start;save();render()"></div>
+ <div class=card><b>Lembrete</b><label>Horário</label><input type=time value=${S.time} onchange="S.time=this.value;save()">
+ <label>Texto da notificação (discreto)</label><input value="${S.msg.replace(/"/g,'&quot;')}" onchange="S.msg=this.value;save()">
+ <button class=btn onclick="setNotif()">${S.notif?'🔔 Notificações ligadas (desligar)':'🔕 Ligar notificações'}</button>
+ <button class="btn alt" onclick="notify('Lembrete',S.msg)">Testar notificação</button>
+ <p class=muted>Dica: deixe o app instalado na tela inicial e permita as notificações.</p></div>
+ <div class=card><label style="margin-top:0">Seu nome</label><input value="${S.name}" onchange="S.name=this.value;save();render()">
+ <button class="btn alt" onclick="if(confirm('Apagar todos os dados?')){localStorage.removeItem(K);location.reload()}">Apagar meus dados</button></div>`}
+
+async function setNotif(){if(S.notif){S.notif=false}else{if(!('Notification'in window)){alert('Este navegador não suporta notificações. No iPhone, instale o app na Tela de Início primeiro.');return}
+ S.notif=(await Notification.requestPermission())==='granted';if(!S.notif)alert('Permissão negada. Ative nas configurações do navegador.')}save();render()}
+let reg;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(r=>reg=r).catch(()=>{});
+async function notify(t,b){try{const r=reg||await navigator.serviceWorker.ready;await r.showNotification(t,{body:b,icon:'icon-192.png',badge:'icon-192.png',tag:'lembrete'})}catch(e){try{new Notification(t,{body:b})}catch(_){alert('Ative as notificações primeiro.')}}}
+function tick(){if(!S.notif||!('Notification'in window)||Notification.permission!=='granted')return;const n=new Date(),d=iso(n),hm=n.toTimeString().slice(0,5);
+ if(info(d).pill&&!S.taken[d]&&hm>=S.time&&S.last!==d){S.last=d;save();notify('Lembrete',S.msg)}}
+setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
+
+function render(){const t=T[S.theme];document.body.dataset.theme=S.theme;document.querySelector('meta[name=theme-color]').content=t.bg;
+ $('#ttl').textContent=`Oi, ${S.name}! ${t.e}`;$('#dec').textContent=t.d;
+ $('#app').innerHTML={h:pgHoje,c:pgCal,p:pgPainel,a:pgAjustes}[tab]();
+ $('#nav').innerHTML=[['h','🏠','Hoje'],['c','📅','Calendário'],['p','📊','Painel'],['a','⚙️','Ajustes']].map(([k,i,l])=>`<button class="${tab===k?'on':''}" onclick="tab='${k}';render();scrollTo(0,0)"><i>${i}</i>${l}</button>`).join('')}
+render();tick();
+</script></body></html>
