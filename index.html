@@ -37,6 +37,7 @@ input{width:100%;padding:12px;border-radius:12px;border:2px solid var(--ac2);bac
 .th.on{border-color:var(--ac)}.th i{font-style:normal;font-size:28px;display:block}
 .bars{display:flex;gap:4px}.bars i{flex:1;height:34px;border-radius:8px;background:var(--ac2)}.bars i.y{background:var(--ac)}.bars i.p{background:var(--pz)}
 ul{padding-left:18px;margin:6px 0;line-height:1.5;font-size:14px}
+.fx{position:fixed;top:55%;font-size:26px;pointer-events:none;z-index:9;animation:up 1.2s ease-out forwards}@keyframes up{to{transform:translate(var(--x),-240px) rotate(40deg);opacity:0}}
 </style></head><body>
 <header><h1 id="ttl"></h1><span id="dec"></span></header>
 <main id="app"></main>
@@ -51,6 +52,8 @@ const addDays=(s,n)=>{const d=parse(s);return iso(new Date(d.getFullYear(),d.get
 const fmt=s=>parse(s).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
 let S=JSON.parse(localStorage.getItem(K)||'null')||{name:'Nicole',theme:'kitty',cyc:21,pause:7,start:iso(new Date()),time:'21:00',notif:false,msg:'Hora do seu lembrete 💗',taken:{}};
 const save=()=>localStorage.setItem(K,JSON.stringify(S));
+S={rem:true,rtime:'22:00',notes:{},...S};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let tab='h',cm=new Date();cm.setDate(1);
 
 function info(ds){const t=S.cyc+S.pause,i=((diff(ds,S.start)%t)+t)%t;return i<S.cyc?{pill:true,n:i+1,i}:{pill:false,n:i-S.cyc+1,i}}
@@ -68,11 +71,18 @@ function pgHoje(){const d=iso(new Date()),f=info(d),done=!!S.taken[d],tot=f.pill
  <text x=60 y=62 text-anchor=middle font-size=26 font-weight=700 fill=currentColor>Dia ${f.n}</text>
  <text x=60 y=80 text-anchor=middle font-size=11 fill=currentColor opacity=.7>de ${tot}</text></svg>
  <p style="font-weight:700;margin:6px 0">${msg}</p>
- ${f.pill?`<button class=btn onclick="toggle('${d}')">${done?'✓ Tomei (toque para desfazer)':'Tomei 💊'}</button>`:''}</div>
+ ${f.pill?`<button class=btn onclick="toggle('${d}')">${done?'✓ Tomei (toque para desfazer)':'Tomei 💊'}</button>${done&&S.taken[d]!==1?`<p class=muted style="margin:8px 0 0">Marcado às ${S.taken[d]}</p>`:''}`:''}</div>
  <div class=card><span class=chip>🔥 Sequência: ${streak()} dia(s)</span>
- <span class=chip>${f.pill?(S.pause?'🌙 Pausa começa':'💊 Nova cartela'):'💊 Nova cartela'} em ${left} dia(s) (${fmt(nx)})</span></div>`}
+ <span class=chip>${f.pill?(S.pause?'🌙 Pausa começa':'💊 Nova cartela'):'💊 Nova cartela'} em ${left} dia(s) (${fmt(nx)})</span>${f.pill&&left<=5?`<span class=chip>🛒 Últimos ${left} dia(s) da cartela: confira a próxima</span>`:''}</div>${noteCard(d)}`}
 
-function toggle(d){if(S.taken[d])delete S.taken[d];else S.taken[d]=1;save();render()}
+function toggle(d){if(S.taken[d])delete S.taken[d];else{S.taken[d]=d===iso(new Date())?new Date().toTimeString().slice(0,5):1;boom()}save();render()}
+function boom(){const a=Array.from(T[S.theme].d);for(let i=0;i<14;i++){const s=document.createElement('span');s.className='fx';s.textContent=a[i%a.length];s.style.left=(30+Math.random()*40)+'%';s.style.setProperty('--x',(Math.random()*160-80)+'px');document.body.appendChild(s);setTimeout(()=>s.remove(),1300)}}
+function setNote(d,k,v){const n=S.notes[d]||(S.notes[d]={});if(k==='m'&&n.m===v)delete n.m;else n[k]=v;if(!n.m&&!n.t)delete S.notes[d];save();render()}
+function noteCard(d){const n=S.notes[d]||{};return `<div class=card><b>Como foi o dia?</b><div class=row style="margin:8px 0">${['😄','🙂','😐','😣','🤒'].map(e=>`<button class="btn ${n.m===e?'':'alt'}" style="margin:0;padding:10px" onclick="setNote('${d}','m','${e}')">${e}</button>`).join('')}</div><input placeholder="Observação (opcional)" value="${esc(n.t||'')}" onchange="setNote('${d}','t',this.value)"></div>`}
+function regul(){const m=Object.values(S.taken).filter(v=>typeof v==='string').map(v=>{const[x,y]=v.split(':');return +x*60+ +y});if(m.length<3)return'';const a=m.reduce((x,y)=>x+y)/m.length,sd=Math.round(Math.sqrt(m.reduce((x,y)=>x+(y-a)**2,0)/m.length)),r=Math.round(a),p=n=>String(n).padStart(2,'0');
+ return `<div class=card><b>⏰ Regularidade</b><p style="margin:6px 0">Você costuma tomar por volta das <b>${p(Math.floor(r/60))}:${p(r%60)}</b> (variação de ±${sd} min).</p><p class=muted>${sd<=30?'Ótimo, bem regular!':'Tente manter perto do mesmo horário.'}</p></div>`}
+function expBackup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download='anticonceps-backup-'+iso(new Date())+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)}
+function impBackup(f){if(!f)return;f.text().then(t=>{try{const o=JSON.parse(t);if(!o||typeof o.cyc!=='number'||typeof o.taken!=='object')throw 0;if(!confirm('Substituir os dados atuais pelo backup?'))return;S={rem:true,rtime:'22:00',notes:{},...o};save();render()}catch(e){alert('Arquivo de backup inválido.')}})}
 
 function pgCal(){const y=cm.getFullYear(),m=cm.getMonth(),td=iso(new Date()),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate();
  let h=['D','S','T','Q','Q','S','S'].map(x=>`<div class=h>${x}</div>`).join('')+'<div class="d out"></div>'.repeat(first);
@@ -80,7 +90,7 @@ function pgCal(){const y=cm.getFullYear(),m=cm.getMonth(),td=iso(new Date()),fir
   if(!f.pill){c+=' pz';mk='🌙'}else if(S.taken[d]){c+=' tk';mk='✓'}else if(d<td&&d>=S.start){c+=' ms';mk='·'}
   if(d===td)c+=' td';
   const can=f.pill&&d<=td&&d>=S.start;
-  h+=`<div class="${c}" ${can?`onclick="toggle('${d}')"`:''}>${i}<small>${mk}</small></div>`}
+  h+=`<div class="${c}" ${can?`onclick="toggle('${d}')"`:''}>${i}<small>${mk}${S.notes[d]?(S.notes[d].m||'📝'):''}</small></div>`}
  return `<div class=card><div class=row style="align-items:center;text-align:center"><button class="btn alt" style="margin:0;flex:0 0 52px" onclick="mv(-1)">‹</button>
  <b style="text-transform:capitalize">${cm.toLocaleDateString('pt-BR',{month:'long',year:'numeric'})}</b><button class="btn alt" style="margin:0;flex:0 0 52px" onclick="mv(1)">›</button></div>
  <div class=cal style="margin-top:12px">${h}</div>
@@ -95,7 +105,7 @@ function pgPainel(){const td=iso(new Date()),f=info(td);let cs=addDays(td,-f.i),
  <div class=row><div class="card stat"><b>${f.pill?got+'/'+S.cyc:'🌙'}</b>${f.pill?'desta cartela':'em pausa'}</div><div class="card stat"><b>${left}</b>dias p/ ${f.pill&&S.pause?'pausa':'nova cartela'}</div></div>
  <div class=card><b>Próximas datas</b><ul>${S.pause?`<li>Próxima pausa: <b>${fmt(pStart)}</b></li>`:''}<li>Próxima cartela: <b>${fmt(nStart)}</b></li></ul></div>
  <div class=card><b>Últimos 14 dias</b><div class=bars style="margin-top:8px">${bars}</div><p class=muted>cor forte = tomou · roxo/destaque = pausa · claro = não marcado</p></div>
- <div class=card><b>Dicas rápidas 💡</b><ul><li>Tome sempre no mesmo horário.</li><li>Esqueceu? A regra muda conforme a cartela: confira a bula ou pergunte ao médico/farmacêutico.</li><li>Vômito ou diarreia forte podem atrapalhar o efeito — vale conversar com o médico.</li></ul>
+ ${regul()}<div class=card><b>Dicas rápidas 💡</b><ul><li>Tome sempre no mesmo horário.</li><li>Esqueceu? A regra muda conforme a cartela: confira a bula ou pergunte ao médico/farmacêutico.</li><li>Vômito ou diarreia forte podem atrapalhar o efeito — vale conversar com o médico.</li></ul>
  <p class=muted>O app é só um lembrete e não substitui orientação médica.</p></div>`}
 
 function pgAjustes(){return `<div class=card><b>Tema</b><div class=row style="margin-top:8px">${Object.entries(T).map(([k,v])=>`<div class="th ${S.theme===k?'on':''}" onclick="S.theme='${k}';save();render()"><i>${v.e}</i>${v.n}</div>`).join('')}</div></div>
@@ -104,11 +114,13 @@ function pgAjustes(){return `<div class=card><b>Tema</b><div class=row style="ma
  <div><label>Dias de pausa</label><input type=number min=0 max=30 value=${S.pause} onchange="S.pause=Math.max(0,+this.value||0);save();render()"></div></div>
  <label>Primeiro dia da cartela atual</label><input type=date value=${S.start} onchange="S.start=this.value||S.start;save();render()"></div>
  <div class=card><b>Lembrete</b><label>Horário</label><input type=time value=${S.time} onchange="S.time=this.value;save()">
- <label>Texto da notificação (discreto)</label><input value="${S.msg.replace(/"/g,'&quot;')}" onchange="S.msg=this.value;save()">
+ <label>Texto da notificação (discreto)</label><input value="${esc(S.msg)}" onchange="S.msg=this.value;save()">
+ <label>Lembrete de reforço (se ainda não tomou)</label><div class=row><button class="btn ${S.rem?'':'alt'}" style="margin:0;padding:10px" onclick="S.rem=!S.rem;save();render()">${S.rem?'Ligado':'Desligado'}</button><input type=time value=${S.rtime} onchange="S.rtime=this.value;save()"></div>
  <button class=btn onclick="setNotif()">${S.notif?'🔔 Notificações ligadas (desligar)':'🔕 Ligar notificações'}</button>
  <button class="btn alt" onclick="notify('Lembrete',S.msg)">Testar notificação</button>
  <p class=muted>Dica: deixe o app instalado na tela inicial e permita as notificações.</p></div>
- <div class=card><label style="margin-top:0">Seu nome</label><input value="${S.name}" onchange="S.name=this.value;save();render()">
+ <div class=card><b>Backup</b><p class=muted>Guarde uma cópia dos seus dados (útil ao trocar de celular).</p><button class="btn alt" onclick="expBackup()">⬇️ Exportar backup</button><button class="btn alt" onclick="$('#impf').click()">⬆️ Importar backup</button><input id=impf type=file accept=".json,application/json" hidden onchange="impBackup(this.files[0])"></div>
+ <div class=card><label style="margin-top:0">Seu nome</label><input value="${esc(S.name)}" onchange="S.name=this.value;save();render()">
  <button class="btn alt" onclick="if(confirm('Apagar todos os dados?')){localStorage.removeItem(K);location.reload()}">Apagar meus dados</button></div>`}
 
 async function setNotif(){if(S.notif){S.notif=false}else{if(!('Notification'in window)){alert('Este navegador não suporta notificações. No iPhone, instale o app na Tela de Início primeiro.');return}
@@ -116,7 +128,7 @@ async function setNotif(){if(S.notif){S.notif=false}else{if(!('Notification'in w
 let reg;if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(r=>reg=r).catch(()=>{});
 async function notify(t,b){try{const r=reg||await navigator.serviceWorker.ready;await r.showNotification(t,{body:b,icon:'icon-192.png',badge:'icon-192.png',tag:'lembrete'})}catch(e){try{new Notification(t,{body:b})}catch(_){alert('Ative as notificações primeiro.')}}}
 function tick(){if(!S.notif||!('Notification'in window)||Notification.permission!=='granted')return;const n=new Date(),d=iso(n),hm=n.toTimeString().slice(0,5);
- if(info(d).pill&&!S.taken[d]&&hm>=S.time&&S.last!==d){S.last=d;save();notify('Lembrete',S.msg)}}
+ if(info(d).pill&&!S.taken[d]){if(hm>=S.time&&S.last!==d){S.last=d;S.lt=Date.now();save();notify('Lembrete',S.msg)}else if(S.rem&&hm>=S.rtime&&S.last===d&&S.rlast!==d&&Date.now()-(S.lt||0)>18e5){S.rlast=d;save();notify('Lembrete',S.msg)}}}
 setInterval(tick,30000);document.addEventListener('visibilitychange',tick);
 
 function render(){const t=T[S.theme];document.body.dataset.theme=S.theme;document.querySelector('meta[name=theme-color]').content=t.bg;
